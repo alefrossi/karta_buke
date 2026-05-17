@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karta Buke — Mašinski Fakultet Sarajevo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root {
+  --bg:#f0f4f8; --sb:#ffffff; --txt:#1a202c; --muted:#718096;
+  --brd:#e2e8f0; --card:#f7fafc; --acc:#3182ce;
+  --sh:0 4px 24px rgba(0,0,0,.10);
+}
+[data-dark="1"] {
+  --bg:#111827; --sb:#1f2937; --txt:#f9fafb; --muted:#9ca3af;
+  --brd:#374151; --card:#111827; --acc:#60a5fa;
+  --sh:0 4px 24px rgba(0,0,0,.40);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+body{display:flex}
+
+/* ── Sidebar ── */
+#sb{width:370px;min-width:370px;background:var(--sb);border-right:1px solid var(--brd);
+    display:flex;flex-direction:column;overflow-y:auto;z-index:900;box-shadow:var(--sh)}
+#sb::-webkit-scrollbar{width:4px}
+#sb::-webkit-scrollbar-thumb{background:var(--brd);border-radius:2px}
+#map{flex:1;height:100%}
+
+/* ── Header ── */
+.hdr{padding:18px 20px;background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;flex-shrink:0}
+.hdr h1{font-size:1.05rem;font-weight:700;margin-bottom:3px}
+.hdr p{font-size:.73rem;opacity:.82}
+
+/* ── Section ── */
+.sec{padding:14px 16px;border-bottom:1px solid var(--brd)}
+.stl{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+     color:var(--muted);margin-bottom:10px}
+
+/* ── Mode buttons ── */
+.mbts{display:flex;gap:6px}
+.mbt{flex:1;padding:8px 4px;border:2px solid var(--brd);background:var(--card);
+     color:var(--txt);border-radius:8px;cursor:pointer;font-size:.78rem;
+     font-weight:700;transition:all .18s;text-align:center}
+.mbt:hover{border-color:var(--acc)}
+.mbt.avg.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.mbt.mx.on{background:#dc2626;border-color:#dc2626;color:#fff}
+.mbt.mn.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.mbt.heat.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
+
+/* ── Dual range ── */
+.rng-wrap{position:relative;height:36px;margin-top:6px}
+.rng-wrap input[type=range]{position:absolute;width:100%;appearance:none;-webkit-appearance:none;
+  background:transparent;pointer-events:none;top:50%;transform:translateY(-50%)}
+.rng-wrap input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+  background:var(--acc);cursor:pointer;pointer-events:all;
+  border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.rng-wrap input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:transparent}
+.rng-track{position:absolute;top:50%;transform:translateY(-50%);height:5px;
+           background:var(--brd);width:100%;border-radius:3px}
+.rng-fill{position:absolute;top:50%;transform:translateY(-50%);height:5px;
+          background:var(--acc);border-radius:3px;pointer-events:none}
+.rng-lbl{display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:2px}
+.rng-disp{text-align:center;font-size:.82rem;font-weight:700;color:var(--acc);margin-bottom:8px}
+.time-disp{text-align:center;font-size:.72rem;color:var(--muted);margin-top:4px}
+
+/* ── Location cards ── */
+.lcard{margin:6px 14px;padding:11px 12px;background:var(--card);border-radius:10px;
+       border-left:4px solid #ccc;cursor:pointer;transition:transform .18s,box-shadow .18s}
+.lcard:hover{transform:translateX(3px);box-shadow:var(--sh)}
+.lc-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.lc-name{font-weight:700;font-size:.88rem}
+.lc-badge{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:20px;color:#fff;white-space:nowrap}
+.lc-who{font-size:.7rem;color:var(--muted);margin-bottom:7px}
+.lc-stats{display:flex;gap:6px}
+.lc-st{flex:1;text-align:center;padding:4px 2px;background:var(--sb);border-radius:6px}
+.lc-st .sv{font-weight:700;font-size:.82rem}
+.lc-st .sl{font-size:.63rem;color:var(--muted)}
+
+/* ── Chart ── */
+.chart-sec{padding:14px 16px;border-bottom:1px solid var(--brd)}
+.chart-sel{width:100%;padding:5px 8px;border:1px solid var(--brd);border-radius:6px;
+           background:var(--card);color:var(--txt);font-size:.75rem;margin-bottom:8px}
+
+/* ── dB Reference ── */
+.dbref{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dbr-item{font-size:.72rem;display:flex;align-items:center;gap:6px}
+.dbr-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(0,0,0,.15);flex-shrink:0}
+
+/* ── Legend ── */
+.leg-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.leg-item{display:flex;align-items:center;gap:7px;font-size:.74rem}
+.leg-dot{width:15px;height:15px;border-radius:50%;border:2px solid rgba(0,0,0,.15);flex-shrink:0}
+
+/* ── Export button ── */
+#exportBtn{width:100%;padding:10px 12px;border:none;border-radius:8px;cursor:pointer;
+  font-size:.82rem;font-weight:700;color:#fff;
+  background:linear-gradient(135deg,#065f46,#059669);
+  transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px}
+#exportBtn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(5,150,105,.35)}
+#exportBtn:disabled{opacity:.6;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ── Footer ── */
+.ftr{padding:10px 16px;text-align:center;font-size:.67rem;color:var(--muted);
+     border-top:1px solid var(--brd);margin-top:auto}
+
+/* ── Theme toggle ── */
+#tgl{position:fixed;bottom:18px;right:18px;width:42px;height:42px;border-radius:50%;
+     background:var(--sb);border:2px solid var(--brd);cursor:pointer;font-size:1.1rem;
+     display:flex;align-items:center;justify-content:center;box-shadow:var(--sh);z-index:9999;transition:all .2s}
+
+/* ── Noise marker ── */
+.nm-outer{position:relative;border-radius:50%;cursor:pointer}
+.nm-pulse{position:absolute;inset:0;border-radius:50%;animation:nm-pulse 2.8s ease-out infinite}
+@keyframes nm-pulse{0%{transform:scale(1);opacity:.4}100%{transform:scale(2.6);opacity:0}}
+.nm-inner{position:relative;width:100%;height:100%;border-radius:50%;
+          border:3px solid rgba(255,255,255,.9);box-shadow:0 3px 14px rgba(0,0,0,.4);
+          display:flex;align-items:center;justify-content:center;
+          font-weight:700;font-size:11px;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+
+/* ── Popup ── */
+.leaflet-popup-content-wrapper{border-radius:12px!important;box-shadow:0 8px 32px rgba(0,0,0,.22)!important;padding:0!important;overflow:hidden}
+.leaflet-popup-content{margin:0!important;width:300px!important}
+.pw{background:#fff;border-radius:12px;overflow:hidden;font-family:'Segoe UI',sans-serif}
+.ph{padding:12px 15px;color:#fff;font-weight:700}
+.ph-name{font-size:1rem}
+.ph-who{font-size:.75rem;opacity:.88;margin-top:2px}
+.ph-badge{font-size:.7rem;opacity:.8;margin-top:3px}
+.pb{padding:12px 15px;background:#fff}
+.pb-meta{font-size:.7rem;color:#777;margin-bottom:8px}
+.pb-stats{display:flex;gap:7px;margin-bottom:8px}
+.pb-st{flex:1;text-align:center;padding:7px 3px;border-radius:8px}
+.pb-st .v{font-size:1.05rem;font-weight:700}
+.pb-st .l{font-size:.62rem;color:#666;margin-top:1px}
+.pb-notes{font-size:.72rem;color:#555;padding:5px 8px;background:#f5f5f5;border-radius:6px;margin-bottom:8px;line-height:1.5}
+.pb-tbl-wrap{max-height:175px;overflow-y:auto;border-radius:6px;border:1px solid #eee}
+.mtbl{width:100%;border-collapse:collapse;font-size:.69rem}
+.mtbl th{background:#f0f4f8;padding:4px 5px;text-align:left;font-weight:700;color:#555;
+          position:sticky;top:0;z-index:1}
+.mtbl td{padding:3px 5px;border-bottom:1px solid #f0f0f0}
+.mtbl tr:hover td{background:#f0f7ff}
+.mtbl tr.hi td{background:#dbeafe}
+.pb-coord{font-size:.65rem;color:#aaa;margin-top:7px;text-align:right}
+
+/* ── dB bar ── */
+.db-bar-wrap{margin-top:10px}
+.db-bar-bg{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden;margin-top:3px}
+.db-bar-fill{height:100%;border-radius:4px;transition:width .4s}
+.db-bar-labels{display:flex;justify-content:space-between;font-size:.6rem;color:#aaa;margin-top:2px}
+
+/* ── Touch targets (all sizes) ── */
+.mbt{min-height:40px}
+.chart-sel{min-height:36px;font-size:.8rem}
+#exportBtn{min-height:44px}
+
+/* ── Mobile peek bar (hidden on desktop/tablet) ── */
+#sb-peek{display:none;flex-shrink:0;background:var(--sb);
+  position:sticky;top:0;z-index:2;border-bottom:1px solid var(--brd)}
+.sb-drag{width:38px;height:4px;background:var(--brd);border-radius:2px;margin:9px auto 5px}
+.sb-peek-row{display:flex;align-items:center;padding:2px 14px 9px;gap:8px}
+.sb-peek-lbl{font-weight:700;font-size:.83rem;flex-shrink:0;color:var(--txt)}
+#sb-peek-stat{flex:1;font-size:.72rem;color:var(--muted);
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sbToggle{background:var(--card);border:1.5px solid var(--brd);border-radius:50%;
+  width:34px;height:34px;cursor:pointer;font-size:.72rem;color:var(--txt);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:transform .32s;-webkit-tap-highlight-color:transparent}
+#sb.open #sbToggle{transform:rotate(180deg)}
+
+/* ── Tablet (641px – 1023px) ── */
+@media(min-width:641px) and (max-width:1023px){
+  #sb{width:310px;min-width:310px}
+  .hdr h1{font-size:.98rem}
+}
+
+/* ── Mobile (≤ 640px): map fills screen, sidebar is bottom sheet ── */
+@media(max-width:640px){
+  body{position:relative;overflow:hidden}
+  #map{position:absolute;inset:0;flex:none}
+  #sb{
+    position:fixed;bottom:0;left:0;right:0;
+    width:100%;min-width:auto;
+    height:64px;
+    border-right:none;
+    border-top:1.5px solid var(--brd);
+    border-radius:14px 14px 0 0;
+    box-shadow:0 -6px 28px rgba(0,0,0,.18);
+    overflow:hidden;
+    transition:height .32s cubic-bezier(.4,0,.2,1);
+    z-index:1000
+  }
+  #sb.open{height:80vh;overflow-y:auto;overflow-x:hidden}
+  #sb-peek{display:block}
+  .mbt{min-height:44px;font-size:.86rem;padding:10px 4px}
+  .rng-wrap input[type=range]::-webkit-slider-thumb{width:24px;height:24px}
+  .rng-wrap input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--acc)}
+  #exportBtn{min-height:48px;font-size:.86rem}
+  #tgl{bottom:74px;z-index:1001}
+  .leaflet-popup-content{width:min(290px,calc(100vw - 40px))!important}
+  .hdr{padding:14px 16px}
+  .hdr h1{font-size:.95rem}
+  .sec{padding:12px 14px}
+  .lcard{padding:12px 14px}
+  .lc-name{font-size:.86rem}
+  .stl{font-size:.72rem}
+}
+</style>
+</head>
+<body>
+
+<div id="sb">
+
+  <!-- Mobile bottom-sheet handle (hidden on desktop) -->
+  <div id="sb-peek">
+    <div class="sb-drag"></div>
+    <div class="sb-peek-row">
+      <span class="sb-peek-lbl">&#128266; Karta Buke</span>
+      <span id="sb-peek-stat">Učitavanje...</span>
+      <button id="sbToggle" onclick="toggleSheet()" aria-label="Otvori/zatvori panel">&#9650;</button>
+    </div>
+  </div>
+
+  <div class="hdr">
+    <h1>Karta Buke — Mašinski Fakultet</h1>
+  </div>
+
+  <!-- MODE -->
+  <div class="sec">
+    <div class="stl">Prikaz vrijednosti</div>
+    <div class="mbts">
+      <button class="mbt avg on" onclick="setMode('avg')">&#8709; Prosjek</button>
+      <button class="mbt mx" onclick="setMode('max')">&#8593; Maksimum</button>
+      <button class="mbt mn" onclick="setMode('min')">&#8595; Minimum</button>
+    </div>
+  </div>
+
+  <!-- HEAT MAP TOGGLE -->
+  <div class="sec">
+    <div class="stl">Heatmap</div>
+    <div class="mbts">
+      <button class="mbt heat on" id="heatBtn" onclick="toggleHeat()"> Heatmap: ON</button>
+    </div>
+    <div style="font-size:.68rem;color:var(--muted);margin-top:7px;line-height:1.5">
+  
+      <div style="display:flex;gap:4px;margin-top:5px;align-items:center">
+        <span style="display:inline-block;width:14px;height:8px;background:#90EE90;border-radius:2px"></span>tiho
+        <span style="display:inline-block;width:14px;height:8px;background:#FFD700;border-radius:2px;margin-left:4px"></span>umjereno
+        <span style="display:inline-block;width:14px;height:8px;background:#FF8C00;border-radius:2px;margin-left:4px"></span>glasno
+        <span style="display:inline-block;width:14px;height:8px;background:#FF4444;border-radius:2px;margin-left:4px"></span>veoma glasno
+      </div>
+    </div>
+  </div>
+
+  <!-- RANGE SLIDER -->
+  <div class="sec">
+    <div class="stl">Vremenski filter (mjerenja 1 – 30)</div>
+    <div class="rng-disp" id="rdisplay">Mjerenje 1 – 30 &nbsp;|&nbsp; sva mjerenja</div>
+    <div class="rng-wrap" id="rwrap">
+      <div class="rng-track"></div>
+      <div class="rng-fill" id="rfill"></div>
+      <input type="range" id="rs" min="1" max="30" value="1" oninput="onRange()">
+      <input type="range" id="re" min="1" max="30" value="30" oninput="onRange()">
+    </div>
+    <div class="rng-lbl"><span>1</span><span>8</span><span>15</span><span>22</span><span>30</span></div>
+    <div class="time-disp" id="tdisplay">&#128336; Vremenski period: 11:30 – 12:36</div>
+  </div>
+
+  <!-- LOCATION CARDS -->
+  <div class="sec" style="padding-bottom:4px">
+    <div class="stl">Rangiranje lokacija (od najglasnije)</div>
+  </div>
+  <div id="lcards"></div>
+
+  <!-- CHART -->
+  <div class="chart-sec">
+    <div class="stl">Grafikon mjerenja</div>
+    <select class="chart-sel" id="csel" onchange="drawChart()">
+      <option value="0">Lokacija 1 — Danis, Haris, Ibrahim</option>
+      <option value="1">Lokacija 2 — Benisa i Nedžma</option>
+      <option value="2">Lokacija 3 — Adna i Hana</option>
+      <option value="3">Lokacija 5 — Lamija i Belma</option>
+    </select>
+    <canvas id="nchart" height="130"></canvas>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="sec">
+    <div class="stl">Export karte buke</div>
+    <button id="exportBtn" onclick="exportMap()">&#128229; Exportuj kartu buke (PNG)</button>
+    <div style="font-size:.66rem;color:var(--muted);margin-top:7px;line-height:1.45">
+      Eksportuje trenutni prikaz mape + toplotnu mapu sa statistikama, legendom, referentnim vrijednostima i uputstvima za čitanje.
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="sec">
+    <div class="stl">Legenda — Nivo buke</div>
+    <div class="leg-grid">
+      <div class="leg-item"><div class="leg-dot" style="background:#90EE90"></div>&lt; 40 dB — Tiho</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#FFD700"></div>40–50 dB — Umjereno</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#FF8C00"></div>50–60 dB — Glasno</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#FF4444"></div>&gt; 60 dB — Veoma glasno</div>
+    </div>
+  </div>
+
+  <!-- dB REFERENCE -->
+  <div class="sec">
+    <div class="stl">Referentne vrijednosti buke</div>
+    <div class="dbref">
+      <div class="dbr-item"><div class="dbr-dot" style="background:#90EE90"></div>20–30 dB: Šapat</div>
+      <div class="dbr-item"><div class="dbr-dot" style="background:#b8f0b8"></div>40 dB: Tih ured</div>
+      <div class="dbr-item"><div class="dbr-dot" style="background:#FFD700"></div>50 dB: Razgovor</div>
+      <div class="dbr-item"><div class="dbr-dot" style="background:#FF8C00"></div>60 dB: Buka ulice</div>
+      <div class="dbr-item"><div class="dbr-dot" style="background:#FF4444"></div>80 dB: Saobraćaj</div>
+      <div class="dbr-item"><div class="dbr-dot" style="background:#cc0000"></div>100+ dB: Sirena</div>
+    </div>
+  </div>
+
+  <div class="ftr">
+    Termo i okolinska mjerenja &nbsp;·&nbsp; Vjezbe 2026<br>
+    Mašinski fakultet Sarajevo
+  </div>
+</div>
+
+<div id="map"></div>
+<button id="tgl" onclick="toggleTheme()" title="Promjena teme">&#127769;</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+const LOCS = [
+  {
+    id:1, name:"Lokacija 1", measurers:"Danis, Haris, Ibrahim",
+    lat:43.85356426393283, lon:18.395528622490378,
+    ms:[
+      {t:"11:30-11:31",mn:48,av:57,mx:76,note:""},
+      {t:"11:32-11:33",mn:47,av:55,mx:69,note:""},
+      {t:"11:34-11:35",mn:48,av:56,mx:77,note:""},
+      {t:"11:36-11:37",mn:46,av:56,mx:78,note:""},
+      {t:"11:38-11:39",mn:47,av:57,mx:75,note:""},
+      {t:"11:40-11:41",mn:50,av:63,mx:85,note:""},
+      {t:"11:42-11:43",mn:50,av:59,mx:75,note:""},
+      {t:"11:44-11:45",mn:48,av:58,mx:87,note:""},
+      {t:"11:46-11:47",mn:52,av:60,mx:78,note:""},
+      {t:"11:48-11:49",mn:47,av:52,mx:63,note:""},
+      {t:"11:50-11:51",mn:47,av:55,mx:69,note:""},
+      {t:"11:52-11:53",mn:48,av:59,mx:74,note:""},
+      {t:"11:54-11:55",mn:49,av:61,mx:76,note:""},
+      {t:"11:56-11:57",mn:49,av:63,mx:81,note:""},
+      {t:"11:58-11:59",mn:48,av:63,mx:115,note:"🚨 sirena"},
+      {t:"12:00-12:01",mn:49,av:61,mx:82,note:""},
+      {t:"12:02-12:03",mn:47,av:59,mx:81,note:""},
+      {t:"12:04-12:05",mn:50,av:62,mx:78,note:""},
+      {t:"12:06-12:07",mn:51,av:63,mx:82,note:""},
+      {t:"12:08-12:09",mn:54,av:69,mx:112,note:"🔔 pauza (školski zvon)"},
+      {t:"12:10-12:11",mn:51,av:62,mx:96,note:""},
+      {t:"12:12-12:13",mn:51,av:62,mx:81,note:""},
+      {t:"12:14-12:15",mn:49,av:58,mx:77,note:""},
+      {t:"12:16-12:17",mn:52,av:63,mx:80,note:""},
+      {t:"12:18-12:19",mn:52,av:66,mx:86,note:""},
+      {t:"12:20-12:21",mn:49,av:64,mx:80,note:""},
+      {t:"12:22-12:23",mn:52,av:62,mx:77,note:""},
+      {t:"12:24-12:25",mn:49,av:59,mx:78,note:""},
+      {t:"12:26-12:27",mn:50,av:58,mx:70,note:""},
+      {t:"12:28-12:29",mn:50,av:60,mx:78,note:""}
+    ]
+  },
+  {
+    id:2, name:"Lokacija 2", measurers:"Benisa i Nedžma",
+    lat:43.85372428093591, lon:18.396448477431,
+    ms:[
+      {t:"11:32-11:33",mn:38.4,av:44,mx:58.5,note:""},
+      {t:"11:34-11:35",mn:39.1,av:49.4,mx:63.9,note:""},
+      {t:"11:36-11:37",mn:39.5,av:45,mx:55.9,note:""},
+      {t:"11:38-11:39",mn:39.9,av:49.7,mx:71.3,note:"🚧 ograda"},
+      {t:"11:40-11:41",mn:40.2,av:49.4,mx:68.1,note:"🏍️ motor"},
+      {t:"11:42-11:43",mn:39.7,av:46.1,mx:59.3,note:""},
+      {t:"11:44-11:45",mn:40.5,av:53.2,mx:71.7,note:""},
+      {t:"11:46-11:47",mn:40,av:51,mx:73.6,note:""},
+      {t:"11:48-11:49",mn:40.1,av:49,mx:69.8,note:""},
+      {t:"11:50-11:51",mn:41.6,av:52.1,mx:70.6,note:""},
+      {t:"11:52-11:53",mn:42.3,av:51.3,mx:68.4,note:""},
+      {t:"11:54-11:55",mn:40.2,av:51.4,mx:68.6,note:""},
+      {t:"11:56-11:57",mn:38.8,av:46.2,mx:58.6,note:""},
+      {t:"11:58-11:59",mn:40.3,av:49.2,mx:73.9,note:""},
+      {t:"12:00-12:01",mn:42.2,av:53.7,mx:81.7,note:"💨 vjetar"},
+      {t:"12:02-12:03",mn:41.3,av:50.8,mx:67,note:""},
+      {t:"12:04-12:05",mn:44.5,av:57.7,mx:78.6,note:"🏍️ motor"},
+      {t:"12:06-12:07",mn:42.9,av:53.3,mx:66.4,note:""},
+      {t:"12:08-12:09",mn:43.9,av:57.5,mx:77.6,note:""},
+      {t:"12:10-12:11",mn:42,av:53.5,mx:80.2,note:"🏍️ motor"},
+      {t:"12:12-12:13",mn:41.4,av:53.1,mx:75.2,note:""},
+      {t:"12:14-12:15",mn:40.8,av:48.6,mx:65.6,note:""},
+      {t:"12:16-12:17",mn:40.4,av:51.5,mx:65.7,note:""},
+      {t:"12:18-12:19",mn:41.2,av:50.8,mx:65.3,note:""},
+      {t:"12:20-12:21",mn:41.6,av:57.2,mx:82.8,note:"🐦 ptice"},
+      {t:"12:22-12:23",mn:41.9,av:57.7,mx:80.7,note:"💨 vjetar"},
+      {t:"12:24-12:25",mn:42,av:53.1,mx:63.7,note:""},
+      {t:"12:26-12:27",mn:45.3,av:57.3,mx:72.7,note:""},
+      {t:"12:28-12:29",mn:41.3,av:52.7,mx:79.8,note:""},
+      {t:"12:30-12:31",mn:41.3,av:52.2,mx:80.8,note:"💨 vjetar"}
+    ]
+  },
+  {
+    id:3, name:"Lokacija 3", measurers:"Adna i Hana",
+    lat:43.85408807867105, lon:18.39693590568829,
+    ms:[
+      {t:"11:37-11:38",mn:20.4,av:31.9,mx:65.1,note:""},
+      {t:"11:39-11:40",mn:22.4,av:37.6,mx:62.3,note:""},
+      {t:"11:41-11:42",mn:24.3,av:34.9,mx:62.3,note:""},
+      {t:"11:43-11:44",mn:24.1,av:36.2,mx:63.9,note:""},
+      {t:"11:45-11:46",mn:25.8,av:39,mx:68.2,note:"🚶 prolaznici"},
+      {t:"11:47-11:48",mn:25.2,av:35.9,mx:64.8,note:""},
+      {t:"11:49-11:50",mn:24.2,av:32.5,mx:65.6,note:""},
+      {t:"11:51-11:52",mn:24.3,av:33.8,mx:60.8,note:""},
+      {t:"11:53-11:54",mn:23.3,av:33.2,mx:64.1,note:""},
+      {t:"11:55-11:56",mn:24.3,av:34.2,mx:64,note:""},
+      {t:"11:57-11:58",mn:22.8,av:34.3,mx:65.5,note:""},
+      {t:"11:59-12:00",mn:27.2,av:37.8,mx:65.9,note:""},
+      {t:"12:01-12:02",mn:26.2,av:38.2,mx:63.5,note:""},
+      {t:"12:03-12:04",mn:25.4,av:37.3,mx:60.7,note:""},
+      {t:"12:05-12:06",mn:25.4,av:36.1,mx:66,note:"🚶 prolaznici"},
+      {t:"12:07-12:08",mn:22.1,av:33,mx:65.1,note:""},
+      {t:"12:09-12:10",mn:23.1,av:37.9,mx:68.5,note:"💨 vjetar"},
+      {t:"12:11-12:12",mn:22.4,av:34.7,mx:66.2,note:""},
+      {t:"12:13-12:14",mn:25.2,av:33.9,mx:61,note:""},
+      {t:"12:15-12:16",mn:23.4,av:37,mx:67.8,note:""},
+      {t:"12:17-12:18",mn:22.1,av:33.9,mx:64.7,note:""},
+      {t:"12:19-12:20",mn:22,av:34.8,mx:66.5,note:""},
+      {t:"12:21-12:22",mn:22.8,av:36.1,mx:67.3,note:"🚶 prolaznici"},
+      {t:"12:23-12:24",mn:24.1,av:35.6,mx:66.3,note:""},
+      {t:"12:25-12:26",mn:23.2,av:34.3,mx:64.4,note:""},
+      {t:"12:27-12:28",mn:23,av:38.3,mx:68.4,note:""},
+      {t:"12:29-12:30",mn:24,av:34.7,mx:65.6,note:""},
+      {t:"12:31-12:32",mn:24.2,av:34.5,mx:45.8,note:""},
+      {t:"12:33-12:34",mn:24,av:35.1,mx:69.1,note:"💨 vjetar"},
+      {t:"12:35-12:36",mn:21.5,av:36,mx:69.1,note:"💨 vjetar"}
+    ]
+  },
+  {
+    id:5, name:"Lokacija 5", measurers:"Lamija i Belma",
+    lat:43.85388429750879, lon:18.395287753232598,
+    ms:[
+      {t:"11:37-11:38",mn:15,av:21,mx:32,note:""},
+      {t:"11:39-11:40",mn:17,av:25,mx:40,note:""},
+      {t:"11:41-11:42",mn:16,av:20,mx:32,note:""},
+      {t:"11:43-11:44",mn:15,av:21,mx:29,note:""},
+      {t:"11:45-11:46",mn:19,av:25,mx:39,note:""},
+      {t:"11:47-11:48",mn:18,av:23,mx:32,note:""},
+      {t:"11:49-11:50",mn:16,av:23,mx:43,note:""},
+      {t:"11:51-11:52",mn:16,av:20,mx:31,note:""},
+      {t:"11:53-11:54",mn:19,av:22,mx:36,note:""},
+      {t:"11:55-11:56",mn:16,av:25,mx:52,note:"🚗 auto"},
+      {t:"11:57-11:58",mn:20,av:23,mx:35,note:""},
+      {t:"11:59-12:00",mn:15,av:26,mx:47,note:""},
+      {t:"12:01-12:02",mn:14,av:25,mx:41,note:""},
+      {t:"12:03-12:04",mn:14,av:21,mx:35,note:""},
+      {t:"12:05-12:06",mn:14,av:22,mx:43,note:""},
+      {t:"12:07-12:08",mn:14,av:21,mx:42,note:""},
+      {t:"12:09-12:10",mn:13,av:23,mx:44,note:""},
+      {t:"12:11-12:12",mn:16,av:22,mx:43,note:""},
+      {t:"12:13-12:14",mn:16,av:22,mx:48,note:""},
+      {t:"12:15-12:16",mn:16,av:22,mx:47,note:""},
+      {t:"12:17-12:18",mn:16,av:23,mx:48,note:"💨 vjetar"},
+      {t:"12:19-12:20",mn:18,av:27,mx:52,note:"💨 vjetar"},
+      {t:"12:21-12:22",mn:19,av:24,mx:46,note:""},
+      {t:"12:23-12:24",mn:18,av:25,mx:43,note:""},
+      {t:"12:25-12:26",mn:17,av:24,mx:38,note:""},
+      {t:"12:27-12:28",mn:17,av:23,mx:34,note:""},
+      {t:"12:29-12:30",mn:18,av:26,mx:40,note:""},
+      {t:"12:31-12:32",mn:21,av:26,mx:49,note:"🚗 auto"},
+      {t:"12:33-12:34",mn:18,av:27,mx:41,note:""},
+      {t:"12:35-12:36",mn:19,av:28,mx:51,note:"🚗 auto"}
+    ]
+  }
+];
+
+let mode = 'avg';
+let rs = 1, re = 30;
+let map, markers = [], chart, dark = false;
+let heatLayer = null, showHeat = true;
+
+function calcStats(idx) {
+  const ms = LOCS[idx].ms.slice(rs-1, re);
+  const mn  = Math.min(...ms.map(m=>m.mn));
+  const mx  = Math.max(...ms.map(m=>m.mx));
+  const av  = (ms.reduce((s,m)=>s+m.av,0)/ms.length);
+  const notes = ms.filter(m=>m.note).map(m=>m.t+': '+m.note);
+  return {
+    mn: mn.toFixed(1), av: av.toFixed(1), mx: mx.toFixed(1),
+    count: ms.length, notes,
+    t0: ms[0].t.split('-')[0],
+    t1: ms[ms.length-1].t.split('-')[1]
+  };
+}
+
+function dispVal(st) {
+  return parseFloat(mode==='avg'?st.av : mode==='max'?st.mx : st.mn);
+}
+
+function color(v) {
+  if (v<40) return '#90EE90';
+  if (v<50) return '#FFD700';
+  if (v<60) return '#FF8C00';
+  return '#FF4444';
+}
+function colorDark(v) {
+  if (v<40) return '#2e7d32';
+  if (v<50) return '#b8860b';
+  if (v<60) return '#e65100';
+  return '#c62828';
+}
+function label(v) {
+  if (v<40) return 'TIHO';
+  if (v<50) return 'UMJERENO';
+  if (v<60) return 'GLASNO';
+  return 'VEOMA GLASNO';
+}
+function txtColor(c) {
+  return (c==='#90EE90'||c==='#FFD700') ? '#1a202c' : '#fff';
+}
+
+function buildHeatData() {
+  // Uvijek koristimo prosjek svih 30 mjerenja (fiksno, ne mijenja se s filterom)
+  return LOCS.map(loc => {
+    const avg = loc.ms.reduce((s, m) => s + m.av, 0) / loc.ms.length;
+    // Normalizacija: 20 dB = 0.0, 75 dB = 1.0
+    const intensity = Math.min(1, Math.max(0, (avg - 20) / 55));
+    return [loc.lat, loc.lon, intensity];
+  });
+}
+
+function initHeat() {
+  heatLayer = L.heatLayer(buildHeatData(), {
+    radius: 95,
+    blur: 60,
+    maxZoom: 19,
+    max: 1.0,
+    minOpacity: 0.35,
+    gradient: {0.0:'#90EE90', 0.36:'#FFD700', 0.62:'#FF8C00', 1.0:'#FF4444'}
+  }).addTo(map);
+}
+
+function toggleHeat() {
+  showHeat = !showHeat;
+  const btn = document.getElementById('heatBtn');
+  if (showHeat) {
+    heatLayer.addTo(map);
+    btn.textContent = '🌡️ Toplotna mapa: ON';
+    btn.classList.add('on');
+  } else {
+    map.removeLayer(heatLayer);
+    btn.textContent = '🌡️ Toplotna mapa: OFF';
+    btn.classList.remove('on');
+  }
+}
+
+function initMap() {
+  map = L.map('map', {center:[43.8540,18.3960], zoom:18, zoomControl:true});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© <a href="https://openstreetmap.org">OpenStreetMap</a>',maxZoom:19
+  }).addTo(map);
+  L.control.scale({metric:true,imperial:false}).addTo(map);
+  initHeat();
+  updateMarkers();
+}
+
+function mkIcon(c, v, s) {
+  const tc = txtColor(c);
+  return L.divIcon({
+    className:'',
+    html:`<div class="nm-outer" style="width:${s}px;height:${s}px">
+            <div class="nm-pulse" style="background:${c}"></div>
+            <div class="nm-inner" style="background:${c};color:${tc}">${v.toFixed(0)}</div>
+          </div>`,
+    iconSize:[s,s], iconAnchor:[s/2,s/2], popupAnchor:[0,-s/2-6]
+  });
+}
+
+function updateMarkers() {
+  markers.forEach(m=>map.removeLayer(m));
+  markers=[];
+  LOCS.forEach((loc,i)=>{
+    const st = calcStats(i);
+    const dv = dispVal(st);
+    const c  = color(dv);
+    const sz = Math.max(44, Math.min(70, 40 + dv*0.4));
+    const mk = L.marker([loc.lat,loc.lon],{icon:mkIcon(c,dv,sz)});
+    mk.bindPopup(()=>buildPopup(i),{maxWidth:320,minWidth:300});
+    mk.addTo(map);
+    markers.push(mk);
+  });
+  updateCards();
+}
+
+function buildPopup(i) {
+  const loc = LOCS[i];
+  const st  = calcStats(i);
+  const dv  = dispVal(st);
+  const c   = color(dv);
+  const tc  = txtColor(c);
+  const lb  = label(dv);
+  const modeL = mode==='avg'?'Prosjek':mode==='max'?'Maksimum':'Minimum';
+
+  const rows = loc.ms.slice(rs-1,re).map((m,j)=>{
+    const cls= j===0||j===loc.ms.slice(rs-1,re).length-1?'hi':'';
+    return `<tr class="${cls}">
+      <td style="color:#888">${rs+j}</td>
+      <td>${m.t}</td>
+      <td style="color:#16a34a;font-weight:600">${m.mn}</td>
+      <td style="color:#2563eb;font-weight:600">${m.av}</td>
+      <td style="color:#dc2626;font-weight:600">${m.mx}</td>
+      <td style="font-size:.65rem">${m.note||''}</td>
+    </tr>`;
+  }).join('');
+
+  const noteHtml = st.notes.length
+    ? `<div class="pb-notes">📌 <b>Napomene:</b> ${st.notes.join(' | ')}</div>` : '';
+
+  const barPct = Math.min(100, dv/120*100);
+
+  return `<div class="pw">
+    <div class="ph" style="background:${c};color:${tc}">
+      <div class="ph-name">${loc.name}</div>
+      <div class="ph-who">👥 ${loc.measurers}</div>
+      <div class="ph-badge">${lb} · ${modeL}</div>
+    </div>
+    <div class="pb">
+      <div class="pb-meta">⏱️ Mjerenja ${rs}–${re} &nbsp;|&nbsp; ${st.t0} – ${st.t1} &nbsp;|&nbsp; ${st.count} mjerenja</div>
+      <div class="pb-stats">
+        <div class="pb-st" style="background:#dcfce7">
+          <div class="v" style="color:#15803d">${st.mn} dB</div>
+          <div class="l">Minimum</div>
+        </div>
+        <div class="pb-st" style="background:#dbeafe;outline:2px solid ${c}">
+          <div class="v" style="color:#1d4ed8">${st.av} dB</div>
+          <div class="l">Prosjek</div>
+        </div>
+        <div class="pb-st" style="background:#fee2e2">
+          <div class="v" style="color:#dc2626">${st.mx} dB</div>
+          <div class="l">Maksimum</div>
+        </div>
+      </div>
+      <div class="db-bar-wrap">
+        <div style="font-size:.68rem;color:#888">Razina buke (0–120 dB skala)</div>
+        <div class="db-bar-bg">
+          <div class="db-bar-fill" style="width:${barPct}%;background:${c}"></div>
+        </div>
+        <div class="db-bar-labels"><span>0</span><span>30</span><span>60</span><span>90</span><span>120</span></div>
+      </div>
+      ${noteHtml}
+      <div style="font-size:.7rem;font-weight:700;color:#555;margin:8px 0 4px">Tabela mjerenja (izabrani period):</div>
+      <div class="pb-tbl-wrap">
+        <table class="mtbl">
+          <thead><tr>
+            <th>#</th><th>Vrijeme</th>
+            <th style="color:#16a34a">Min</th>
+            <th style="color:#2563eb">Avg</th>
+            <th style="color:#dc2626">Max</th>
+            <th>Napomena</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="pb-coord">📍 ${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)}</div>
+    </div>
+  </div>`;
+}
+
+function updateCards() {
+  const ranked = LOCS.map((loc,i)=>({loc,i,st:calcStats(i)}));
+  ranked.sort((a,b)=>dispVal(b.st)-dispVal(a.st));
+  document.getElementById('lcards').innerHTML = ranked.map(({loc,i,st},rank)=>{
+    const dv = dispVal(st);
+    const c  = color(dv);
+    const lb = label(dv);
+    const tc = txtColor(c);
+    return `<div class="lcard" style="border-left-color:${c}" onclick="focusLoc(${i})">
+      <div class="lc-hdr">
+        <span class="lc-name">${loc.name}</span>
+        <span class="lc-badge" style="background:${c};color:${tc}">#${rank+1} ${lb}</span>
+      </div>
+      <div class="lc-who">👥 ${loc.measurers}</div>
+      <div class="lc-stats">
+        <div class="lc-st">
+          <div class="sv" style="color:#16a34a">${st.mn}</div>
+          <div class="sl">Min dB</div>
+        </div>
+        <div class="lc-st" style="outline:2px solid ${c}33">
+          <div class="sv" style="color:${colorDark(dv)}">${st.av}</div>
+          <div class="sl">Avg dB</div>
+        </div>
+        <div class="lc-st">
+          <div class="sv" style="color:#dc2626">${st.mx}</div>
+          <div class="sl">Max dB</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  // Mobile peek bar: show top-ranked location
+  const ps = document.getElementById('sb-peek-stat');
+  if(ps) {
+    const top = ranked[0], tv = dispVal(top.st).toFixed(1);
+    ps.textContent = top.loc.name + ' · ' + tv + ' dB — ' + label(parseFloat(tv));
+  }
+}
+
+function focusLoc(i) {
+  map.flyTo([LOCS[i].lat, LOCS[i].lon], 18, {duration:0.9});
+  setTimeout(()=>markers[i].openPopup(), 950);
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mbt').forEach(b=>b.classList.remove('on'));
+  document.querySelector('.mbt.'+m).classList.add('on');
+  updateMarkers();
+  drawChart();
+}
+
+function onRange() {
+  let s = +document.getElementById('rs').value;
+  let e = +document.getElementById('re').value;
+  if (s>e) {
+    if (document.activeElement===document.getElementById('rs')) {
+      document.getElementById('rs').value = e; s=e;
+    } else {
+      document.getElementById('re').value = s; e=s;
+    }
+  }
+  rs=s; re=e;
+  const cnt = re-rs+1;
+  document.getElementById('rdisplay').textContent =
+    `Mjerenje ${rs} – ${re} | ${cnt} mjerenje${cnt<2?'':cnt<5?'a':'a'}`;
+  const pct1 = ((rs-1)/29)*100, pct2 = ((re-1)/29)*100;
+  document.getElementById('rfill').style.left  = pct1+'%';
+  document.getElementById('rfill').style.width = (pct2-pct1)+'%';
+  const m0 = LOCS[0].ms[Math.min(rs-1,29)];
+  const m1 = LOCS[0].ms[Math.min(re-1,29)];
+  document.getElementById('tdisplay').textContent =
+    `⏱️ Vremenski period: ~${m0.t.split('-')[0]} – ~${m1.t.split('-')[1]}`;
+  updateMarkers();
+  drawChart();
+}
+
+function drawChart() {
+  const li = +document.getElementById('csel').value;
+  const loc = LOCS[li];
+  const labels = loc.ms.map(m=>m.t.split('-')[0]);
+  const rangePlugin = {
+    id:'rangeShade',
+    beforeDraw(ch) {
+      const {ctx,chartArea:{left,right,top,bottom},scales:{x}} = ch;
+      const x0 = x.getPixelForValue(rs-1);
+      const x1 = x.getPixelForValue(re-1);
+      ctx.save();
+      ctx.fillStyle='rgba(49,130,206,0.08)';
+      ctx.fillRect(x0,top,x1-x0,bottom-top);
+      ctx.restore();
+    }
+  };
+  const datasets = [
+    {label:'Min dB', data:loc.ms.map(m=>m.mn), borderColor:'#16a34a',
+     backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,tension:.35},
+    {label:'Avg dB', data:loc.ms.map(m=>m.av), borderColor:'#2563eb',
+     backgroundColor:'rgba(37,99,235,.1)',borderWidth:2.2,fill:true,pointRadius:0,tension:.35},
+    {label:'Max dB', data:loc.ms.map(m=>m.mx), borderColor:'#dc2626',
+     backgroundColor:'transparent',borderWidth:1.5,pointRadius:0,tension:.35}
+  ];
+  const tColor = dark ? '#9ca3af':'#6b7280';
+  const gColor = dark ? '#374151':'#e5e7eb';
+  if (chart) {
+    chart.data.labels = labels;
+    chart.data.datasets = datasets;
+    chart.options.scales.x.ticks.color = tColor;
+    chart.options.scales.y.ticks.color = tColor;
+    chart.options.scales.x.grid.color  = gColor;
+    chart.options.scales.y.grid.color  = gColor;
+    chart.options.plugins.legend.labels.color = tColor;
+    chart.update('none');
+  } else {
+    chart = new Chart(document.getElementById('nchart').getContext('2d'), {
+      type:'line', data:{labels,datasets},
+      plugins:[rangePlugin],
+      options:{
+        responsive:true, animation:{duration:250},
+        plugins:{
+          legend:{labels:{color:tColor,font:{size:9},boxWidth:12,padding:8}},
+          tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y} dB`}}
+        },
+        scales:{
+          x:{ticks:{color:tColor,font:{size:7.5},maxRotation:45,maxTicksLimit:10},
+             grid:{color:gColor}},
+          y:{title:{display:true,text:'dB',color:tColor,font:{size:10}},
+             ticks:{color:tColor,font:{size:9}},grid:{color:gColor}}
+        }
+      }
+    });
+  }
+}
+
+function toggleTheme() {
+  dark = !dark;
+  document.body.setAttribute('data-dark', dark?'1':'0');
+  document.getElementById('tgl').textContent = dark?'☀️':'🌙';
+  if (chart) { chart.destroy(); chart=null; drawChart(); }
+}
+
+function toggleSheet() {
+  if(!window.matchMedia('(max-width:640px)').matches) return;
+  const sb = document.getElementById('sb');
+  const isOpen = sb.classList.toggle('open');
+  // Leaflet needs to know the map container size changed
+  setTimeout(()=>{ if(map) map.invalidateSize(); }, 340);
+}
+
+// ── Export helpers ──
+function frr(ctx, x, y, w, h, r, fill, stroke, lw) {
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
+  ctx.arcTo(x+w,y,x+w,y+r,r); ctx.lineTo(x+w,y+h-r);
+  ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r); ctx.lineTo(x,y+r);
+  ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke();}
+}
+
+async function exportMap() {
+  const btn = document.getElementById('exportBtn');
+  const orig = btn.innerHTML;
+  btn.innerHTML = '&#9203; Priprema exporta...';
+  btn.disabled = true;
+
+  try {
+    // Save current view, then zoom in tight on the faculty for export
+    const origCenter = map.getCenter();
+    const origZoom   = map.getZoom();
+    const EXPORT_CENTER = [43.85385, 18.39605]; // centre of all 4 measurement locations
+    const EXPORT_ZOOM   = 19;
+    map.setView(EXPORT_CENTER, EXPORT_ZOOM, {animate: false});
+    // Wait for tiles to render before screenshotting
+    await new Promise(r => setTimeout(r, 1800));
+
+    const mc = await html2canvas(document.getElementById('map'), {
+      useCORS: true, allowTaint: false, scale: 1.5,
+      logging: false, imageTimeout: 20000
+    });
+
+    // Restore original view after capture
+    map.setView(origCenter, origZoom, {animate: false});
+
+    // Stacked layout: full-width map on top, 3-column info below
+    const W=1400, hdrH=90, ftrH=44, pad=20;
+    const mapW=W-2*pad, mapH=490, infoH=330;
+    const mapY=hdrH+12, iY=mapY+mapH+12;
+    const H=iY+infoH+12+ftrH;
+    // 3 info columns
+    const usW=W-2*pad;
+    const c1W=Math.floor(usW*0.285), c2W=Math.floor(usW*0.430);
+    const c3W=usW-c1W-c2W-16;
+    const c1X=pad, c2X=c1X+c1W+8, c3X=c2X+c2W+8;
+
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+
+    // ── Background ──
+    ctx.fillStyle='#edf2f7'; ctx.fillRect(0,0,W,H);
+
+    // ── Header ──
+    const hg=ctx.createLinearGradient(0,0,W,0);
+    hg.addColorStop(0,'#1e3a5f'); hg.addColorStop(1,'#2563eb');
+    ctx.fillStyle=hg; ctx.fillRect(0,0,W,hdrH);
+    ctx.fillStyle='rgba(255,255,255,0.07)';
+    ctx.beginPath(); ctx.arc(W-70,hdrH/2,55,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(W-48,hdrH/2,34,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ffffff'; ctx.font='bold 26px Segoe UI, Arial, sans-serif';
+    ctx.fillText('KARTA BUKE — MAŠINSKI FAKULTET SARAJEVO', pad, 40);
+    const t0=LOCS[0].ms[rs-1].t.split('-')[0];
+    const t1=LOCS[0].ms[Math.min(re-1,29)].t.split('-')[1];
+    const modeLabel=mode==='avg'?'Prosjek':mode==='max'?'Maksimum':'Minimum';
+    ctx.font='14px Segoe UI, Arial, sans-serif'; ctx.fillStyle='rgba(255,255,255,0.88)';
+    ctx.fillText('Datum: 17.05.2026   ·   Mjerenja '+rs+'–'+re+' ('+t0+' – '+t1+')   ·   Prikaz: '+modeLabel, pad, 62);
+    ctx.font='11px Segoe UI, Arial, sans-serif'; ctx.fillStyle='rgba(255,255,255,0.60)';
+    ctx.fillText('Termo i okolinska mjerenja  ·  Vjezbe 2026  ·  Mašinski fakultet Sarajevo', pad, 80);
+
+    // ── MAP panel (full width) ──
+    const sc=Math.min(mapW/mc.width, mapH/mc.height);
+    const dW=mc.width*sc, dH=mc.height*sc;
+    const dX=pad+(mapW-dW)/2, dY=mapY+(mapH-dH)/2;
+    ctx.save();
+    frr(ctx,pad,mapY,mapW,mapH,10,null,null,0); ctx.clip();
+    ctx.fillStyle='#c8d5e4'; ctx.fillRect(pad,mapY,mapW,mapH);
+    ctx.drawImage(mc,dX,dY,dW,dH);
+    ctx.restore();
+    frr(ctx,pad,mapY,mapW,mapH,10,null,'#b0c2d8',1.5);
+    // North arrow
+    const naX=pad+mapW-34, naY=mapY+36;
+    frr(ctx,naX-18,naY-26,36,42,5,'rgba(255,255,255,0.92)',null,0);
+    ctx.save(); ctx.translate(naX,naY);
+    ctx.beginPath(); ctx.moveTo(0,-15); ctx.lineTo(7,4); ctx.lineTo(0,0); ctx.closePath();
+    ctx.fillStyle='#1a202c'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0,-15); ctx.lineTo(-7,4); ctx.lineTo(0,0); ctx.closePath();
+    ctx.fillStyle='#aab'; ctx.fill();
+    ctx.restore();
+    ctx.fillStyle='#1a202c'; ctx.font='bold 11px Arial'; ctx.textAlign='center';
+    ctx.fillText('N',naX,naY-17); ctx.textAlign='left';
+    ctx.fillStyle='rgba(255,255,255,0.70)'; ctx.font='10px Arial'; ctx.textAlign='right';
+    ctx.fillText('© OpenStreetMap contributors',pad+mapW-8,mapY+mapH-8);
+    ctx.textAlign='left';
+
+    // ── 3 INFO COLUMNS ──
+    frr(ctx,c1X,iY,c1W,infoH,10,'#ffffff','#d0dcea',1);
+    frr(ctx,c2X,iY,c2W,infoH,10,'#ffffff','#d0dcea',1);
+    frr(ctx,c3X,iY,c3W,infoH,10,'#ffffff','#d0dcea',1);
+
+    // ── Column 1: Legend ──
+    ctx.fillStyle='#1a202c'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+    ctx.fillText('LEGENDA — NIVO BUKE', c1X+14, iY+22);
+    ctx.fillStyle='#d0dcea'; ctx.fillRect(c1X+14,iY+27,c1W-28,1);
+    [['#90EE90','< 40 dB','Tiho (sapat, biblioteka)'],
+     ['#FFD700','40–50 dB','Umjereno (razgovor)'],
+     ['#FF8C00','50–60 dB','Glasno (buka ulice)'],
+     ['#FF4444','> 60 dB','Veoma glasno (saobracaj)']
+    ].forEach(([c,t,sub],i)=>{
+      const ly=iY+50+i*44;
+      ctx.beginPath(); ctx.arc(c1X+24,ly,11,0,Math.PI*2);
+      ctx.fillStyle=c; ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,0.12)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle='#1a202c'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+      ctx.fillText(t, c1X+42, ly-3);
+      ctx.fillStyle='#718096'; ctx.font='11px Segoe UI, Arial, sans-serif';
+      ctx.fillText(sub, c1X+42, ly+13);
+    });
+    const gbY=iY+236;
+    ctx.fillStyle='#4a5568'; ctx.font='bold 11.5px Segoe UI, Arial, sans-serif';
+    ctx.fillText('TOPLOTNA MAPA — INTENZITET:', c1X+14, gbY);
+    const gbGr=ctx.createLinearGradient(c1X+14,0,c1X+c1W-14,0);
+    gbGr.addColorStop(0,'#90EE90'); gbGr.addColorStop(0.36,'#FFD700');
+    gbGr.addColorStop(0.62,'#FF8C00'); gbGr.addColorStop(1,'#FF4444');
+    frr(ctx,c1X+14,gbY+8,c1W-28,14,6,gbGr,null,0);
+    ctx.fillStyle='#718096'; ctx.font='11px Segoe UI, Arial, sans-serif';
+    ctx.fillText('Tiho',c1X+14,gbY+36);
+    ctx.textAlign='right'; ctx.fillText('Glasno',c1X+c1W-14,gbY+36); ctx.textAlign='left';
+
+    // Overall avg badge
+    const oa=LOCS.reduce((s,l)=>s+l.ms.reduce((ss,m)=>ss+m.av,0)/l.ms.length,0)/LOCS.length;
+    frr(ctx,c1X+12,iY+infoH-44,c1W-24,36,6,'#f0f4f8','#d0dcea',1);
+    ctx.fillStyle='#1e3a5f'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText('Ukupni prosjek: '+oa.toFixed(1)+' dB', c1X+c1W/2, iY+infoH-22);
+    ctx.textAlign='left';
+
+    // ── Column 2: Stats table ──
+    ctx.fillStyle='#1a202c'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+    ctx.fillText('STATISTIKE LOKACIJA', c2X+14, iY+22);
+    ctx.fillStyle='#d0dcea'; ctx.fillRect(c2X+14,iY+27,c2W-28,1);
+
+    const rk=LOCS.map((loc,i)=>({loc,st:calcStats(i)}));
+    rk.sort((a,b)=>parseFloat(b.st.av)-parseFloat(a.st.av));
+    const rowH=60, rowsY=iY+32;
+
+    rk.forEach(({loc,st},ri)=>{
+      const ry=rowsY+ri*rowH;
+      const dv=parseFloat(st.av), lc=color(dv), lb=label(dv);
+      const tc=(lc==='#90EE90'||lc==='#FFD700')?'#1a202c':'#ffffff';
+      if(ri%2===0) frr(ctx,c2X+10,ry,c2W-20,rowH,3,'#f8fafc',null,0);
+      ctx.fillStyle=lc; ctx.fillRect(c2X+10,ry,4,rowH);
+
+      // Rank badge
+      frr(ctx,c2X+20,ry+10,34,34,6,lc+'28',lc,1.5);
+      ctx.fillStyle=colorDark(dv); ctx.font='bold 16px Segoe UI, Arial, sans-serif';
+      ctx.textAlign='center'; ctx.fillText('#'+(ri+1),c2X+37,ry+32); ctx.textAlign='left';
+
+      // Location name + time
+      const nameX=c2X+62;
+      ctx.fillStyle='#1a202c'; ctx.font='bold 14px Segoe UI, Arial, sans-serif';
+      ctx.fillText(loc.name, nameX, ry+18);
+      ctx.fillStyle='#718096'; ctx.font='11px Segoe UI, Arial, sans-serif';
+      ctx.fillText(loc.measurers, nameX, ry+33);
+      const tr2=loc.ms[0].t.split('-')[0]+' – '+loc.ms[loc.ms.length-1].t.split('-')[1];
+      ctx.fillStyle='#a0aec0'; ctx.font='11px Segoe UI, Arial, sans-serif';
+      ctx.fillText(tr2, nameX, ry+48);
+
+      // Avg dB — large bold
+      const avgX=c2X+Math.floor(c2W*0.52);
+      ctx.fillStyle=colorDark(dv); ctx.font='bold 20px Segoe UI, Arial, sans-serif';
+      ctx.fillText(st.av+' dB', avgX, ry+30);
+      ctx.fillStyle='#9ca3af'; ctx.font='11px Segoe UI, Arial, sans-serif';
+      ctx.fillText('prosjek', avgX, ry+46);
+
+      // Min / Max
+      const mnX=c2X+Math.floor(c2W*0.73);
+      ctx.fillStyle='#15803d'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+      ctx.fillText(st.mn+' dB', mnX, ry+21);
+      ctx.fillStyle='#9ca3af'; ctx.font='11px Segoe UI, Arial, sans-serif';
+      ctx.fillText('min', mnX, ry+34);
+      ctx.fillStyle='#dc2626'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+      ctx.fillText(st.mx+' dB', mnX, ry+49);
+      ctx.fillStyle='#9ca3af'; ctx.font='11px Segoe UI, Arial, sans-serif';
+      ctx.fillText('max', mnX, ry+59);
+
+      // Category badge
+      const bdgX=c2X+Math.floor(c2W*0.87);
+      const bdgW=c2W-Math.floor(c2W*0.87)-18;
+      frr(ctx,bdgX,ry+14,bdgW,22,5,lc,null,0);
+      ctx.fillStyle=tc; ctx.font='bold 11px Segoe UI, Arial, sans-serif';
+      ctx.textAlign='center'; ctx.fillText(lb,bdgX+bdgW/2,ry+29); ctx.textAlign='left';
+
+      if(ri<rk.length-1){ctx.fillStyle='#e2e8f0';ctx.fillRect(c2X+14,ry+rowH-1,c2W-28,1);}
+    });
+
+    // ── Column 3: Guide ──
+    ctx.fillStyle='#1a202c'; ctx.font='bold 13px Segoe UI, Arial, sans-serif';
+    ctx.fillText('KAKO ČITATI MAPU', c3X+14, iY+22);
+    ctx.fillStyle='#d0dcea'; ctx.fillRect(c3X+14,iY+27,c3W-28,1);
+    let guideY=iY+46;
+    [[true,'SIMBOLI NA MAPI:'],
+     [false,'Krug = lokacija mjerenja'],
+     [false,'Broj = prosjek dB (avg)'],
+     [false,'Veći krug = viši nivo buke'],
+     [false,'Toplotna mapa = intenzitet zone'],
+     [true,'PREPORUČENE GRANICE (WHO/EU):'],
+     [false,'Vanjski prostori: < 55 dB'],
+     [false,'Obrazovne ustanove: < 45 dB'],
+     [false,'Stambena područja: < 40 dB'],
+     [true,'dB REFERENTNE VRIJEDNOSTI:'],
+     [false,'40 dB — Tih ured / čitaonica'],
+     [false,'60 dB — Buka ulice / saobraćaj'],
+     [false,'80 dB — Potencijalno štetan zvuk'],
+    ].forEach(([bold,text])=>{
+      if(bold&&guideY>iY+46) guideY+=6;
+      ctx.fillStyle=bold?'#1e3a5f':'#4a5568';
+      ctx.font=(bold?'bold ':'')+'12px Segoe UI, Arial, sans-serif';
+      ctx.fillText(text,c3X+14,guideY);
+      guideY+=bold?20:17;
+    });
+
+    // ── Footer ──
+    const fy=H-ftrH;
+    ctx.fillStyle='#1e3a5f'; ctx.fillRect(0,fy,W,ftrH);
+    const now=new Date();
+    const ds=now.getDate().toString().padStart(2,'0')+'.'+
+             (now.getMonth()+1).toString().padStart(2,'0')+'.'+now.getFullYear()+' '+
+             now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+    ctx.fillStyle='rgba(255,255,255,0.78)'; ctx.font='11px Segoe UI, Arial, sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText('Generisano: '+ds+'   ·   Karta buke — 30 mjerenja po lokaciji   ·   Mašinski fakultet Sarajevo, Vjezbe 2026', W/2, fy+18);
+    ctx.fillStyle='rgba(255,255,255,0.42)'; ctx.font='10px Segoe UI, Arial, sans-serif';
+    ctx.fillText('Mapa: © OpenStreetMap contributors  ·  Vizualizacija: Leaflet + Chart.js  ·  Export: html2canvas', W/2, fy+32);
+    ctx.textAlign='left';
+
+    // ── Download ──
+    const ds2=now.getDate().toString().padStart(2,'0')+'_'+
+              (now.getMonth()+1).toString().padStart(2,'0')+'_'+now.getFullYear();
+    const a=document.createElement('a');
+    a.download='karta_buke_masinski_'+ds2+'.png';
+    a.href=cv.toDataURL('image/png',1.0);
+    a.click();
+
+  } catch(e) {
+    console.error(e);
+    alert('Greška pri exportu. Provjerite konzolu.\n' + e.message);
+  }
+
+  btn.innerHTML = orig;
+  btn.disabled = false;
+}
+
+window.addEventListener('load', ()=>{
+  document.getElementById('rfill').style.left  = '0%';
+  document.getElementById('rfill').style.width = '100%';
+  initMap();
+  drawChart();
+  if (window.matchMedia('(prefers-color-scheme: dark)').matches) toggleTheme();
+});
+</script>
+</body>
+</html>
